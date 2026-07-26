@@ -1,0 +1,491 @@
+{
+  "title": "SD Card Health",
+  "uid": "sd-card-health",
+  "tags": ["raspberry-pi", "sd-card"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "1m",
+  "time": { "from": "now-7d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Prometheus data source",
+        "description": "Which Prometheus to query. Auto-selects the default; on Grafana Cloud pick your stack's Prometheus here.",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "options": [],
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Health at a glance",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "Filesystem Errors",
+      "description": "Error count recorded in the ext4 superblock. Anything above 0 means the filesystem has hit corruption.\n\n**See the errors** — the superblock also records when and where:\n```\nsudo tune2fs -l $(findmnt -no SOURCE /) | grep -i error\n```\nLook at `First error time` / `Last error time` and the block numbers. Nothing appears in the kernel log for this — the superblock is the only record, and it survives reboots until `fsck` clears it.",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+      "id": 1,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        { "expr": "sdhealth_filesystem_errors", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Root Filesystem",
+      "description": "The kernel remounts / read-only after fatal storage errors. READ-ONLY means the card is failing right now.\n\n**Confirm and find out why:**\n```\nfindmnt -no OPTIONS /\nsudo dmesg -T | grep -i 'remount.*read-only'\n```\nThe dmesg line names the error that triggered it — usually a write failure logged just above.",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+      "id": 2,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        { "expr": "sdhealth_rootfs_read_only", "refId": "A", "instant": true }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "WRITABLE", "color": "green", "index": 0 },
+                "1": { "text": "READ-ONLY", "color": "red", "index": 1 }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Bad Blocks (deep scan)",
+      "description": "Unreadable blocks found by the last full read-only badblocks scan. Healthy cards report zero.\n\n**See which blocks** — the collector only keeps the count, so rerun the scan to list them:\n```\nsudo badblocks -sv /dev/mmcblk0\n```\nRead-only and safe on a mounted filesystem, but it reads every block — expect several minutes and extra I/O load.",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+      "id": 3,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        { "expr": "sdhealth_bad_blocks_scan", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "MMC Controller Errors",
+      "description": "SD interface error lines in the kernel log (CRC errors, timeouts). Resets on reboot. A few can be noise; a climbing count is a degrading card.\n\n**Read the actual lines** — this is the exact pattern the collector counts:\n```\nsudo dmesg -T | grep -E 'mmc[0-9]+: .*(error|timeout|fail)'\n```\n`sudo` is required (dmesg is root-only on Raspberry Pi OS). Covers the current boot only; for older boots use `sudo journalctl -k -b -1`.",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+      "id": 4,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        { "expr": "sdhealth_dmesg_mmc_errors", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 6 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Cadence & freshness",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 },
+      "id": 101,
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "Time Since Reboot",
+      "description": "How long the system has been up, derived from /proc/uptime by the SD-health collector. A surprise reset is worth correlating with the error panels above.",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 7 },
+      "id": 12,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        {
+          "expr": "time() - sdhealth_boot_time_seconds",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "decimals": 0,
+          "color": { "mode": "fixed", "fixedColor": "blue" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "gauge",
+      "title": "Deep Scan Cycle",
+      "description": "Time elapsed since the last full badblocks scan, filling across the weekly cycle. The arc shows how close the next scan is — green early in the week, amber as it approaches, red once a scan is overdue.",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 7 },
+      "id": 5,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        {
+          "expr": "time() - sdhealth_bad_blocks_scan_timestamp_seconds",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "min": 0,
+          "max": 604800,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 518400 },
+              { "color": "red", "value": 604800 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "gauge",
+      "title": "Collector Heartbeat",
+      "description": "Time since the quick collector last ran, across its 15-minute staleness window. A full red arc means metrics are stale and the dashboard is flying blind.",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 7 },
+      "id": 6,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        {
+          "expr": "time() - sdhealth_collector_last_run_timestamp_seconds{mode=\"quick\"}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "min": 0,
+          "max": 900,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 600 },
+              { "color": "red", "value": 900 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "I/O Error Lines (dmesg)",
+      "description": "Block-layer I/O error and bad-block mentions in the kernel log — the quick proxy for bad blocks between deep scans. Resets on reboot.\n\n**Read the actual lines** — this is the exact pattern the collector counts:\n```\nsudo dmesg -T | grep -iE 'i/o error|bad block|blk_update_request.*error|buffer i/o'\n```\nThe sector numbers in `blk_update_request` tell you which part of the card is failing.",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 7 },
+      "id": 7,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        { "expr": "sdhealth_bad_blocks_dmesg", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Trends",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 },
+      "id": 102,
+      "collapsed": false
+    },
+    {
+      "type": "timeseries",
+      "title": "MMC Controller Errors Over Time",
+      "description": "A flat line is fine. A staircase that keeps climbing means the SD interface is struggling.\n\n**Read the lines behind a step:**\n```\nsudo dmesg -T | grep -E 'mmc[0-9]+: .*(error|timeout|fail)'\n```\n`-T` prints human timestamps, so you can match a line to the step you see here.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "id": 8,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        {
+          "expr": "sdhealth_dmesg_mmc_errors",
+          "refId": "A",
+          "legendFormat": "mmc errors"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "blue" },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false },
+        "tooltip": { "mode": "single" }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "I/O Error Lines Over Time",
+      "description": "Block-layer errors from the kernel log. Sudden jumps usually precede filesystem corruption.\n\n**Read the lines behind a jump:**\n```\nsudo dmesg -T | grep -iE 'i/o error|bad block|blk_update_request.*error|buffer i/o'\n```\nA drop to zero is a reboot clearing the ring buffer, not a repair.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "id": 9,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        {
+          "expr": "sdhealth_bad_blocks_dmesg",
+          "refId": "A",
+          "legendFormat": "i/o error lines"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "purple" },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false },
+        "tooltip": { "mode": "single" }
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Health History",
+      "description": "One colored band per health signal across the selected window. Green = healthy, red = an error was recorded (amber = degrading interface). A solid green strip means nothing bad happened; a red segment marks exactly when a problem appeared. This is the honest home for the rarely-changing signals — Filesystem Errors and Bad Blocks — that would otherwise sit as empty charts.\n\n**To see the underlying errors**, hover the ⓘ on the matching panel above — each one carries the command that lists the raw lines it counts. Or run `./status.sh` on the Pi for all signals at once.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 22 },
+      "id": 10,
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        {
+          "expr": "sdhealth_filesystem_errors",
+          "refId": "A",
+          "legendFormat": "Filesystem errors"
+        },
+        {
+          "expr": "sdhealth_bad_blocks_scan",
+          "refId": "B",
+          "legendFormat": "Bad blocks (deep scan)"
+        },
+        {
+          "expr": "sdhealth_rootfs_read_only",
+          "refId": "C",
+          "legendFormat": "Root filesystem"
+        },
+        {
+          "expr": "sdhealth_dmesg_mmc_errors",
+          "refId": "D",
+          "legendFormat": "MMC controller errors"
+        },
+        {
+          "expr": "sdhealth_bad_blocks_dmesg",
+          "refId": "E",
+          "legendFormat": "I/O error lines"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          },
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 90,
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "MMC controller errors" },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "yellow", "value": 1 },
+                    { "color": "red", "value": 6 }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "I/O error lines" },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "yellow", "value": 1 },
+                    { "color": "red", "value": 10 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "center",
+        "rowHeight": 0.9,
+        "legend": { "showLegend": true, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      }
+    }
+  ]
+}

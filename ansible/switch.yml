@@ -1,0 +1,19 @@
+---
+# Usage: ansible-playbook switch.yml -e target_mode=local|cloud --limit <group>
+- name: Switch pi-sd-monitor mode
+  hosts: all
+  become: true
+  pre_tasks:
+    # Optional: load secrets only when present (see site.yml for rationale).
+    - name: Load optional vault secrets if present
+      ansible.builtin.include_vars: "{{ item }}"
+      with_first_found:
+        - files:
+            - vault/secrets.yml
+          skip: true
+      tags: always
+  tasks:
+    - name: Run switch tasks
+      ansible.builtin.include_role:
+        name: pi_sd_monitor
+        tasks_from: switch

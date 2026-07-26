@@ -1,0 +1,20 @@
+---
+- name: Restart node_exporter
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
+    state: restarted
+
+- name: Restart dedicated node_exporter
+  ansible.builtin.systemd:
+    name: pi-sd-monitor-node-exporter
+    state: restarted
+    daemon_reload: true
+
+- name: Restart alloy
+  ansible.builtin.systemd:
+    name: alloy
+    state: restarted
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

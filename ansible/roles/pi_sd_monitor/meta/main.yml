@@ -1,0 +1,24 @@
+---
+galaxy_info:
+  role_name: pi_sd_monitor
+  author: tachyontec
+  description: SD card health monitoring for Raspberry Pi fleets — local Docker stack or Grafana Cloud via Alloy.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - monitoring
+    - prometheus
+    - grafana
+    - raspberrypi
+    - sdcard
+
+dependencies: []

@@ -1,0 +1,41 @@
+---
+- name: Install/update pi-sd-monitor
+  hosts: all
+  become: true
+  pre_tasks:
+    # Secrets (SMTP, Grafana admin/cloud creds) are optional: a plain local
+    # install needs none. Load vault/secrets.yml only if it exists, so the
+    # zero-config path works without ever creating or encrypting a vault file.
+    - name: Load optional vault secrets if present
+      ansible.builtin.include_vars: "{{ item }}"
+      with_first_found:
+        - files:
+            - vault/secrets.yml
+          skip: true
+      tags: always
+  roles:
+    - pi_sd_monitor
+  post_tasks:
+    - name: "Where to see the data (cloud mode)"
+      vars:
+        pi_sd_monitor_dashboard_url: >-
+          {{ (pi_sd_monitor_grafana_instance_url | length > 0) |
+             ternary(pi_sd_monitor_grafana_instance_url ~ '/d/sd-card-health/sd-card-health',
+                     '(Dashboards -> SD Card Health)') }}
+      ansible.builtin.debug:
+        msg:
+          - "✓ {{ inventory_hostname }} is pushing SD-health metrics to Grafana Cloud:"
+          - "    {{ pi_sd_monitor_grafana_cloud_url }}"
+          - "View them on the 'SD Card Health' dashboard in your Grafana Cloud stack{{ (pi_sd_monitor_grafana_instance_url | length > 0) | ternary(':', '.') }}"
+          - "    {{ pi_sd_monitor_dashboard_url }}"
+          - "Dashboard not imported yet? Run ./import-dashboard.sh, or import grafana/dashboards/sd-health.json by hand."
+          - "Data appears ~1-2 minutes after this run (Alloy scrapes every 60s + a little ingestion lag)."
+      when: pi_sd_monitor_mode == 'cloud'
+
+    - name: "Where to see the data (local mode)"
+      ansible.builtin.debug:
+        msg:
+          - "✓ Open Grafana on the Pi:  http://{{ ansible_host }}:3000   (login: admin / admin)"
+          - "The 'SD Card Health' dashboard is already provisioned there."
+          - "Data appears ~1 minute after this run (Prometheus scrapes every 30s)."
+      when: pi_sd_monitor_mode == 'local'

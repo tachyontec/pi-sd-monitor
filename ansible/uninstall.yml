@@ -1,0 +1,18 @@
+---
+# Usage: ansible-playbook uninstall.yml -e confirm=true --limit <group>
+- name: Uninstall pi-sd-monitor
+  hosts: all
+  become: true
+  pre_tasks:
+    - name: Require explicit confirmation
+      ansible.builtin.assert:
+        that: confirm | default(false) | bool
+        fail_msg: >-
+          This removes pi-sd-monitor (cron jobs, metrics, containers) from every
+          host in scope. Re-run with -e confirm=true to proceed.
+        quiet: true
+  tasks:
+    - name: Run uninstall tasks
+      ansible.builtin.include_role:
+        name: pi_sd_monitor
+        tasks_from: uninstall

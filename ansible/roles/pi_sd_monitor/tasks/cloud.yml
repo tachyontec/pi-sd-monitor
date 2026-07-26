@@ -1,0 +1,66 @@
+---
+# Cloud mode: Grafana Alloy scrapes node_exporter locally and pushes to
+# Grafana Cloud via remote_write — nothing heavy runs on the Pi.
+
+- name: Require Grafana Cloud credentials
+  ansible.builtin.assert:
+    that:
+      - pi_sd_monitor_grafana_cloud_url | length > 0
+      - pi_sd_monitor_grafana_cloud_user | length > 0
+      - pi_sd_monitor_grafana_cloud_api_key | length > 0
+    fail_msg: >-
+      pi_sd_monitor_grafana_cloud_url / _user / _api_key must be set (inventory.yml or
+      vault) before installing cloud mode on {{ inventory_hostname }}.
+
+- name: Add Grafana's apt GPG key
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Add Grafana APT repository
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types:
+      - deb
+    uris:
+      - https://apt.grafana.com
+    suites:
+      - stable
+    components:
+      - main
+    signed_by: /etc/apt/keyrings/grafana.asc
+    state: present
+
+- name: Install Alloy
+  ansible.builtin.apt:
+    name: alloy
+    state: present
+    update_cache: true
+
+- name: Configure Alloy listen port
+  ansible.builtin.template:
+    src: alloy.default.j2
+    dest: /etc/default/alloy
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart alloy
+
+- name: Render Alloy config
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: /etc/alloy/config.alloy
+    owner: root
+    # Alloy runs as the unprivileged 'alloy' user, so it must be able to read
+    # the config. root:alloy 0640 keeps the API key out of world-readable while
+    # letting the service read it (root:root 0640 = permission denied on start).
+    group: alloy
+    mode: "0640"
+  notify: Restart alloy
+
+- name: Enable Alloy
+  ansible.builtin.systemd:
+    name: alloy
+    enabled: true
+    state: started

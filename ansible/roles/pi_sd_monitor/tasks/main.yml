@@ -1,0 +1,81 @@
+---
+# Shared base: runs on every host regardless of mode. Ported 1:1 from
+# setup.sh's "1. Shared base" section.
+
+- name: "Preflight: check for port conflicts with pre-existing services"
+  ansible.builtin.include_tasks: preflight_ports.yml
+  when: pi_sd_monitor_check_ports | bool
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - prometheus-node-exporter
+      - e2fsprogs
+      - curl
+      - cron
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create textfile collector directory
+  ansible.builtin.file:
+    path: "{{ pi_sd_monitor_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure node_exporter (packaged or dedicated mode, see node_exporter.yml)
+  ansible.builtin.include_tasks: node_exporter.yml
+
+- name: Create install directory for the collector script
+  ansible.builtin.file:
+    path: "{{ pi_sd_monitor_install_dir }}/scripts"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy SD health collector script
+  ansible.builtin.copy:
+    src: sd-health-collector.sh
+    dest: "{{ pi_sd_monitor_install_dir }}/scripts/sd-health-collector.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install collector cron jobs
+  ansible.builtin.cron:
+    name: "pi-sd-monitor {{ item.mode }} scan"
+    cron_file: "{{ pi_sd_monitor_cron_file | regex_replace('^/etc/cron.d/', '') }}"
+    user: root
+    minute: "{{ item.schedule.minute }}"
+    hour: "{{ item.schedule.hour }}"
+    day: "{{ item.schedule.day }}"
+    month: "{{ item.schedule.month }}"
+    weekday: "{{ item.schedule.weekday }}"
+    job: >-
+      TEXTFILE_DIR={{ pi_sd_monitor_textfile_dir }}
+      {{ pi_sd_monitor_install_dir }}/scripts/sd-health-collector.sh {{ item.mode }}
+  loop:
+    - { mode: quick, schedule: "{{ pi_sd_monitor_quick_cron }}" }
+    - { mode: deep, schedule: "{{ pi_sd_monitor_deep_cron }}" }
+  loop_control:
+    label: "{{ item.mode }}"
+
+- name: Run the first quick collection now
+  # creates: makes this a one-time seed — the cron job installed above takes
+  # over every run after that, so re-running the playbook stays idempotent.
+  ansible.builtin.command: "{{ pi_sd_monitor_install_dir }}/scripts/sd-health-collector.sh quick"
+  args:
+    creates: "{{ pi_sd_monitor_textfile_dir }}/sd_health_quick.prom"
+  environment:
+    TEXTFILE_DIR: "{{ pi_sd_monitor_textfile_dir }}"
+
+- name: Include local-mode tasks
+  ansible.builtin.include_tasks: local.yml
+  when: pi_sd_monitor_mode == 'local'
+
+- name: Include cloud-mode tasks
+  ansible.builtin.include_tasks: cloud.yml
+  when: pi_sd_monitor_mode == 'cloud'

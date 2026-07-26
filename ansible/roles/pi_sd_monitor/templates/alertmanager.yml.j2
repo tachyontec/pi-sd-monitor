@@ -1,0 +1,33 @@
+## {{ ansible_managed }}
+{% if pi_sd_monitor_smtp_user %}
+# Email alerts enabled — SMTP settings come from pi_sd_monitor_smtp_* / vault.
+route:
+  receiver: email
+  group_by: ["alertname"]
+  group_wait: 30s
+  group_interval: 5m
+  # Re-send a still-firing alert every 4h so a dying card doesn't get
+  # forgotten after a single email.
+  repeat_interval: 4h
+
+receivers:
+  - name: email
+    email_configs:
+      # `, true` matters: group_vars defines pi_sd_monitor_alert_email_to as ''
+      # when the vault key is absent, and a bare default() only fires on
+      # *undefined* — which would render `to: ""` and break delivery.
+      - to: "{{ pi_sd_monitor_alert_email_to | default(pi_sd_monitor_smtp_user, true) }}"
+        from: "{{ pi_sd_monitor_smtp_user }}"
+        smarthost: "{{ pi_sd_monitor_smtp_host }}:{{ pi_sd_monitor_smtp_port }}"
+        auth_username: "{{ pi_sd_monitor_smtp_user }}"
+        auth_password: "{{ pi_sd_monitor_smtp_pass }}"
+        require_tls: true
+        send_resolved: true
+{% else %}
+# Email not configured — alerts go nowhere. Set pi_sd_monitor_smtp_user (and the
+# other pi_sd_monitor_smtp_* vars) in host_vars/group_vars or the vault to enable.
+route:
+  receiver: "null"
+receivers:
+  - name: "null"
+{% endif %}

@@ -1,0 +1,27 @@
+// Grafana Alloy configuration template (cloud mode).
+//
+// Do NOT edit the rendered config.alloy directly — it is regenerated from
+// this template by setup.sh / switch.sh using the values in .env.
+//
+// Alloy scrapes the local node_exporter (which includes the SD health
+// textfile metrics) and pushes everything to Grafana Cloud via remote_write.
+
+prometheus.scrape "node" {
+  targets = [{
+    __address__ = "localhost:9100",
+    instance    = "raspberrypi",
+  }]
+  scrape_interval = "60s"
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = "${GRAFANA_CLOUD_URL}"
+
+    basic_auth {
+      username = "${GRAFANA_CLOUD_USER}"
+      password = "${GRAFANA_CLOUD_API_KEY}"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+---
+# Copy to inventory.yml and fill in your own Pis — inventory.yml is gitignored
+# (it names your real hosts), so this example is the only inventory file that
+# gets committed.
+#
+# One flat host list for the whole fleet. Each host picks its own mode inline
+# with `pi_sd_monitor_mode` (default: local), right next to any per-host
+# overrides (e.g. a port an existing service already owns). No groups to manage.
+all:
+  hosts:
+    # --- Local mode: Docker stack (Prometheus + Grafana + Alertmanager) on the Pi.
+    pi-01:
+      ansible_host: 192.168.1.11
+      ansible_user: pi
+      # pi_sd_monitor_mode: local     # local is the default, so this can be omitted
+
+    # --- Cloud mode: Grafana Alloy pushes metrics to Grafana Cloud (nothing heavy
+    #     runs on the Pi). Just set the mode — the three remote_write credentials
+    #     are inherited from GRAFANA_CLOUD_* env vars on your laptop (see the
+    #     "Shared cloud credentials" section in README.md), so you don't repeat
+    #     them per host. Most cloud Pis need nothing more than the line below.
+    pi-02:
+      ansible_host: 192.168.1.12
+      ansible_user: pi
+      pi_sd_monitor_mode: cloud
+
+    # --- Cloud mode with per-host overrides. Any credential you set here beats
+    #     the shared env-var default — e.g. a Pi that pushes to a different stack.
+    pi-03:
+      ansible_host: 192.168.1.13
+      ansible_user: pi
+      pi_sd_monitor_mode: cloud
+      # URL must end in /api/prom/push (the remote_write endpoint).
+      pi_sd_monitor_grafana_cloud_url: "https://prometheus-prod-XX-XXX.grafana.net/api/prom/push"
+      pi_sd_monitor_grafana_cloud_user: "123456"
+      pi_sd_monitor_grafana_cloud_api_key: "glc_..."
+      # Example override: this Pi already runs its own node_exporter on :9100 for
+      # something unrelated, so move ours to a free port.
+      # pi_sd_monitor_node_exporter_port: 9110

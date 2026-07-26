@@ -1,0 +1,30 @@
+---
+# Covers the shared base only (packages, node_exporter, cron, collector,
+# textfile dir) against a plain Debian container — plus idempotence, since
+# `molecule test` converges twice and fails on drift. The local/cloud
+# branches (Docker stack, Alloy) need real hardware or heavier VMs and are
+# deliberately not covered here;
+driver:
+  name: docker
+platforms:
+  - name: pi-sd-monitor-debian12
+    image: geerlingguy/docker-debian12-ansible:latest
+    command: /usr/lib/systemd/systemd
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/.."
+  playbooks:
+    converge: converge.yml
+    verify: verify.yml
+  inventory:
+    group_vars:
+      all:
+        pi_sd_monitor_mode: molecule_base_only
+        pi_sd_monitor_check_ports: false
+verifier:
+  name: ansible

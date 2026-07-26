@@ -1,0 +1,102 @@
+---
+# Local mode: Docker-run Prometheus + Grafana + Alertmanager on the Pi itself.
+# Docker is installed from its official apt repo (signed key + sources.list),
+# the same pattern setup.sh already uses for Alloy — no piped curl|sh.
+
+- name: Install prerequisite packages for Docker's apt repo
+  ansible.builtin.apt:
+    name: ["ca-certificates", "gnupg"]
+    state: present
+
+- name: Create keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Download Docker's GPG key
+  ansible.builtin.get_url:
+    url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Add Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ 'arm64' if ansible_architecture == 'aarch64' else ansible_architecture }}
+      signed-by=/etc/apt/keyrings/docker.asc]
+      https://download.docker.com/linux/{{ ansible_distribution | lower }}
+      {{ ansible_distribution_release }} stable
+    filename: docker
+    state: present
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+
+- name: Create deploy directory structure
+  ansible.builtin.file:
+    path: "{{ pi_sd_monitor_install_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - prometheus
+    - alertmanager
+    - grafana/provisioning/dashboards
+    - grafana/provisioning/datasources
+    - grafana/dashboards
+
+- name: Deploy static alert rules
+  ansible.builtin.copy:
+    src: alert.rules.yml
+    dest: "{{ pi_sd_monitor_install_dir }}/prometheus/alert.rules.yml"
+    mode: "0644"
+
+- name: Deploy static Grafana dashboard provisioning
+  ansible.builtin.copy:
+    src: grafana/provisioning/dashboards/dashboards.yml
+    dest: "{{ pi_sd_monitor_install_dir }}/grafana/provisioning/dashboards/dashboards.yml"
+    mode: "0644"
+
+- name: Deploy static Grafana dashboard JSON
+  ansible.builtin.copy:
+    src: grafana/dashboards/sd-health.json
+    dest: "{{ pi_sd_monitor_install_dir }}/grafana/dashboards/sd-health.json"
+    mode: "0644"
+
+- name: Render Grafana datasource (Prometheus port)
+  ansible.builtin.template:
+    src: datasource.yml.j2
+    dest: "{{ pi_sd_monitor_install_dir }}/grafana/provisioning/datasources/datasource.yml"
+    mode: "0644"
+
+- name: Render Prometheus config
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ pi_sd_monitor_install_dir }}/prometheus/prometheus.yml"
+    mode: "0644"
+
+- name: Render Alertmanager config
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ pi_sd_monitor_install_dir }}/alertmanager/alertmanager.yml"
+    mode: "0644"
+
+- name: Render docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ pi_sd_monitor_install_dir }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Start local stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ pi_sd_monitor_install_dir }}"
+    state: present

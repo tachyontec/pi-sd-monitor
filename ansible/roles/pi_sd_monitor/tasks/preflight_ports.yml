@@ -1,0 +1,52 @@
+---
+# Fails fast if a port this host's mode needs is already owned by something
+# other than this role's own (already-installed) service — e.g. a pre-existing
+# standalone Prometheus/Alertmanager/Grafana/Alloy on the Pi. The per-component
+# port variables it checks are documented in the role's README.
+#
+# node_exporter is deliberately NOT in this list: it's a Debian/Ubuntu
+# singleton systemd service, so "the port is free" doesn't mean "safe to take
+# it" — the free port could just mean nothing has moved onto it *yet*, which
+# is exactly what letting this generic check pass a pre-existing node_exporter
+# through by process-name match caused once already (it hijacked a foreign
+# instance by reconfiguring the one shared service onto a new port instead of
+# refusing to touch it). node_exporter gets its own targeted detection in
+# node_exporter.yml instead, which checks the actual service + its config
+# content rather than just "is something with a similar name listening."
+#
+# Re-running the playbook against a host where THIS role's own service already
+# owns the port is not a conflict: the owner-pattern match below treats that
+# as expected, so the check stays idempotent.
+
+- name: "Preflight: determine which ports this host's mode needs"
+  ansible.builtin.set_fact:
+    pi_sd_monitor_expected_ports: >-
+      {{
+        [
+          {'port': pi_sd_monitor_prometheus_port, 'component': 'Prometheus', 'var': 'pi_sd_monitor_prometheus_port', 'owner_pattern': '^prometheus$'},
+          {'port': pi_sd_monitor_alertmanager_port, 'component': 'Alertmanager', 'var': 'pi_sd_monitor_alertmanager_port', 'owner_pattern': 'alertmanager'},
+          {'port': pi_sd_monitor_grafana_port, 'component': 'Grafana', 'var': 'pi_sd_monitor_grafana_port', 'owner_pattern': 'grafana'},
+        ]
+        if pi_sd_monitor_mode == 'local'
+        else
+        [{'port': pi_sd_monitor_alloy_http_port, 'component': 'Alloy', 'var': 'pi_sd_monitor_alloy_http_port', 'owner_pattern': 'alloy'}]
+      }}
+
+- name: "Preflight: gather currently listening ports"
+  community.general.listen_ports_facts:
+
+- name: "Preflight: fail if a configured port is already owned by something else"
+  ansible.builtin.fail:
+    msg: >-
+      Port {{ item.port }} ({{ item.component }}) on {{ inventory_hostname }} is already in
+      use by '{{ conflict.name | default('an unknown process') }}' (pid {{ conflict.pid | default('?') }}),
+      which doesn't look like pi-sd-monitor's own {{ item.component }}. Set {{ item.var }} to a free
+      port for {{ inventory_hostname }} in inventory.yml and re-run.
+  vars:
+    conflict: "{{ (ansible_facts.tcp_listen | default([]) | selectattr('port', 'equalto', item.port) | list | first) | default({}) }}"
+  loop: "{{ pi_sd_monitor_expected_ports }}"
+  loop_control:
+    label: "{{ item.component }}:{{ item.port }}"
+  when:
+    - conflict | length > 0
+    - not (conflict.name | default('') is search(item.owner_pattern))

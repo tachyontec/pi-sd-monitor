@@ -1,0 +1,11 @@
+## {{ ansible_managed }}
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://localhost:{{ pi_sd_monitor_prometheus_port }}
+    isDefault: true
+    editable: false

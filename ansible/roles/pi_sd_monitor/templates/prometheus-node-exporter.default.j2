@@ -1,0 +1,8 @@
+## {{ ansible_managed }}
+## Managed by the pi_sd_monitor Ansible role — do not edit by hand.
+##
+## The Debian/Ubuntu/Raspberry Pi OS prometheus-node-exporter package already
+## reads its flags from this file (ARGS=...) via EnvironmentFile= in the
+## packaged systemd unit, so no drop-in override is needed.
+
+ARGS="--collector.textfile.directory={{ pi_sd_monitor_textfile_dir }} --web.listen-address=:{{ pi_sd_monitor_node_exporter_port }}"

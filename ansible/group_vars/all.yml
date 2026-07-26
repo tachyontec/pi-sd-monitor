@@ -1,0 +1,30 @@
+---
+# Vault-sourced secrets → role variables (see vault/secrets.yml.example).
+# The vault file is OPTIONAL: site.yml/switch.yml load vault/secrets.yml only
+# if it exists, so a plain local install needs no vault at all. Create and
+# encrypt it (`cp vault/secrets.yml.example vault/secrets.yml`) only when you
+# want email alerts, a custom Grafana password, or cloud mode. The
+# `| default(...)` fallbacks below supply sane values when a key — or the whole
+# file — is absent.
+pi_sd_monitor_smtp_user: "{{ vault_smtp_user | default('') }}"
+pi_sd_monitor_smtp_pass: "{{ vault_smtp_pass | default('') }}"
+pi_sd_monitor_alert_email_to: "{{ vault_alert_email_to | default('') }}"
+pi_sd_monitor_grafana_admin_password: "{{ vault_grafana_admin_password | default('admin') }}"
+
+# Cloud-mode remote_write credentials, resolved per host in priority order:
+#   1. inline in inventory.yml on the host   (explicit override — wins, because
+#      inventory host vars outrank group_vars/all)
+#   2. vault_grafana_cloud_*                  (if you keep an encrypted vault)
+#   3. GRAFANA_CLOUD_* env vars on the laptop (the shared fleet default — same
+#      variable names the scripts use in .env, so both share one source)
+#   4. empty                                  (cloud.yml then asserts and fails)
+# The `default(<env>, true)` means "fall through to the env var when the vault
+# value is undefined OR empty".
+pi_sd_monitor_grafana_cloud_url: "{{ vault_grafana_cloud_url | default(lookup('ansible.builtin.env', 'GRAFANA_CLOUD_URL'), true) }}"
+pi_sd_monitor_grafana_cloud_user: "{{ vault_grafana_cloud_user | default(lookup('ansible.builtin.env', 'GRAFANA_CLOUD_USER'), true) }}"
+pi_sd_monitor_grafana_cloud_api_key: "{{ vault_grafana_cloud_api_key | default(lookup('ansible.builtin.env', 'GRAFANA_CLOUD_API_KEY'), true) }}"
+
+# Optional: your hosted Grafana address (e.g. https://<stack>.grafana.net). Only
+# used to print a clickable dashboard link at the end of a cloud deploy. Same
+# env var the dashboard-import script uses.
+pi_sd_monitor_grafana_instance_url: "{{ lookup('ansible.builtin.env', 'GRAFANA_CLOUD_INSTANCE_URL') }}"

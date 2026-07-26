@@ -1,0 +1,26 @@
+# Prometheus configuration for pi-sd-monitor (local mode).
+# Scrapes node_exporter on the Pi itself, evaluates the SD health alert rules,
+# and forwards firing alerts to Alertmanager.
+
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alert.rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["localhost:9093"]
+
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets: ["localhost:9100"]
+        labels:
+          instance: raspberrypi
+
+# In cloud mode Prometheus is not used at all — Grafana Alloy scrapes
+# node_exporter and pushes metrics to Grafana Cloud directly (see
+# alloy/config.alloy.tmpl). This file only matters for local mode.

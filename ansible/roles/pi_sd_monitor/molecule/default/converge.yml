@@ -1,0 +1,15 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  tasks:
+    - name: Update apt cache
+      # No cache_valid_time here (unlike the role's own task): the container
+      # image's stale index timestamp can look "fresh" to Ansible and skip a
+      # real `apt-get update`, leaving package installs unable to find anything.
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: Include pi_sd_monitor role
+      ansible.builtin.include_role:
+        name: pi_sd_monitor

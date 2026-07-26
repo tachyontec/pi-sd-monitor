@@ -1,0 +1,72 @@
+---
+# node_exporter is special: Debian/Ubuntu package it as a *singleton* systemd
+# service (prometheus-node-exporter), unlike Prometheus/Alertmanager/Grafana/
+# Alloy where "give it a different port" means running our own new container.
+# Reconfiguring that shared service's port would silently hijack whatever was
+# already using it — indistinguishable from a real conflict at the port level,
+# since the port itself is free (nothing's listening there *yet*) right up
+# until we move the existing service onto it.
+#
+# So: detect whether a node_exporter not managed by this role is already
+# active, and if so, leave it completely untouched — installed, running, same
+# port, same config — and run our own separately-named instance instead,
+# dedicated to just the SD-health textfile metrics.
+
+- name: Check current /etc/default/prometheus-node-exporter (if any)
+  ansible.builtin.slurp:
+    src: /etc/default/prometheus-node-exporter
+  register: pi_sd_monitor_node_exporter_default_raw
+  failed_when: false
+
+- name: Check current state of the OS-packaged node_exporter service
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+  register: pi_sd_monitor_node_exporter_svc
+  failed_when: false
+
+- name: "Determine node_exporter mode: packaged (we own the OS service) or dedicated (a foreign instance already owns it)"
+  ansible.builtin.set_fact:
+    pi_sd_monitor_node_exporter_mode: >-
+      {{ 'dedicated'
+         if (
+           (pi_sd_monitor_node_exporter_svc.status.ActiveState | default('inactive')) == 'active'
+           and 'pi_sd_monitor' not in (pi_sd_monitor_node_exporter_default_raw.content | default('') | b64decode)
+         )
+         else 'packaged' }}
+
+- name: Configure node_exporter (packaged mode — this role owns the OS service)
+  when: pi_sd_monitor_node_exporter_mode == 'packaged'
+  block:
+    - name: Configure node_exporter (textfile dir + listen port)
+      ansible.builtin.template:
+        src: prometheus-node-exporter.default.j2
+        dest: /etc/default/prometheus-node-exporter
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart node_exporter
+
+    - name: Enable node_exporter
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        enabled: true
+        state: started
+
+- name: Configure node_exporter (dedicated mode — a pre-existing instance stays untouched)
+  when: pi_sd_monitor_node_exporter_mode == 'dedicated'
+  block:
+    - name: Render dedicated node_exporter systemd unit
+      ansible.builtin.template:
+        src: pi-sd-monitor-node-exporter.service.j2
+        dest: /etc/systemd/system/pi-sd-monitor-node-exporter.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart dedicated node_exporter
+
+    - name: Enable dedicated node_exporter
+      ansible.builtin.systemd:
+        name: pi-sd-monitor-node-exporter
+        enabled: true
+        state: started
+        daemon_reload: true

@@ -1,0 +1,39 @@
+---
+# Used by ansible/switch.yml (-e target_mode=local|cloud --limit <group>).
+# Stops whichever mode is being switched away from, then runs the target
+# mode's tasks. Cron jobs and collected metrics are shared by both modes and
+# are never touched here — ported from switch.sh.
+
+- name: Validate target_mode
+  ansible.builtin.assert:
+    that:
+      - target_mode is defined
+      - target_mode in ['local', 'cloud']
+    fail_msg: "Pass -e target_mode=local|cloud"
+
+- name: Stop Alloy (switching into local mode)
+  ansible.builtin.systemd:
+    name: alloy
+    enabled: false
+    state: stopped
+  when: target_mode == 'local'
+  failed_when: false
+
+- name: Stop local stack (switching into cloud mode)
+  community.docker.docker_compose_v2:
+    project_src: "{{ pi_sd_monitor_install_dir }}"
+    state: absent
+  when: target_mode == 'cloud'
+  failed_when: false
+
+- name: Set mode for this run
+  ansible.builtin.set_fact:
+    pi_sd_monitor_mode: "{{ target_mode }}"
+
+- name: Include local-mode tasks
+  ansible.builtin.include_tasks: local.yml
+  when: target_mode == 'local'
+
+- name: Include cloud-mode tasks
+  ansible.builtin.include_tasks: cloud.yml
+  when: target_mode == 'cloud'

@@ -1,0 +1,21 @@
+## {{ ansible_managed }}
+## Managed by the pi_sd_monitor Ansible role — a *dedicated* node_exporter
+## instance, kept entirely separate from any pre-existing
+## prometheus-node-exporter already running on this host. Only the textfile
+## collector is enabled (host-metric collectors are disabled) so it doesn't
+## duplicate whatever the pre-existing instance already reports — this one
+## exists purely to expose the SD-health metrics.
+
+[Unit]
+Description=pi-sd-monitor dedicated node_exporter (SD health textfile metrics only)
+Documentation=https://github.com/prometheus/node_exporter
+After=network.target
+
+[Service]
+User=prometheus
+Restart=on-failure
+ExecStart=/usr/bin/prometheus-node-exporter --web.listen-address=:{{ pi_sd_monitor_node_exporter_port }} --collector.disable-defaults --collector.textfile --collector.textfile.directory={{ pi_sd_monitor_textfile_dir }}
+TimeoutStopSec=20s
+
+[Install]
+WantedBy=multi-user.target

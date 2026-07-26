@@ -1,0 +1,57 @@
+---
+# Mode: local (Docker stack on the Pi) or cloud (Grafana Cloud via Alloy).
+# Set per host in inventory.yml (`pi_sd_monitor_mode: cloud`); this is the
+# default when a host doesn't specify one.
+pi_sd_monitor_mode: local
+
+# Where the role deploys docker-compose.yml + rendered configs on each target host.
+pi_sd_monitor_install_dir: /opt/pi-sd-monitor
+
+# textfile collector directory node_exporter reads from.
+pi_sd_monitor_textfile_dir: /var/lib/prometheus/node-exporter
+pi_sd_monitor_cron_file: /etc/cron.d/sd-health-monitor
+
+# Collector schedules (ansible.builtin.cron fields). Defaults match setup.sh:
+# quick every 5 minutes, deep badblocks scan weekly on Sunday at 03:00.
+pi_sd_monitor_quick_cron:
+  minute: "*/5"
+  hour: "*"
+  day: "*"
+  month: "*"
+  weekday: "*"
+pi_sd_monitor_deep_cron:
+  minute: "0"
+  hour: "3"
+  day: "*"
+  month: "*"
+  weekday: "0"
+
+# --- Ports ------------------------------------------------------------------
+# Defaults match the single-Pi scripts' hardcoded values. Override per-host as
+# inline vars in inventory.yml when a Pi already runs its own Prometheus/
+# Alertmanager/Grafana/Alloy on these ports.
+pi_sd_monitor_node_exporter_port: 9100
+pi_sd_monitor_prometheus_port: 9090
+pi_sd_monitor_alertmanager_port: 9093
+pi_sd_monitor_grafana_port: 3000
+pi_sd_monitor_alloy_http_port: 12345
+
+# Preflight check: fail fast if a configured port is already bound by something
+# other than this role's own (already-installed) service. Disable only if you
+# know what you're doing and the check is producing a false positive.
+pi_sd_monitor_check_ports: true
+
+# --- Local mode ---------------------------------------------------------------
+pi_sd_monitor_grafana_admin_password: admin
+
+# --- Email alerts (local mode, optional) ---------------------------------------
+pi_sd_monitor_smtp_host: smtp.gmail.com
+pi_sd_monitor_smtp_port: 587
+pi_sd_monitor_smtp_user: ""
+pi_sd_monitor_smtp_pass: ""
+pi_sd_monitor_alert_email_to: ""
+
+# --- Cloud mode (Grafana Cloud via Alloy) ---------------------------------------
+pi_sd_monitor_grafana_cloud_url: ""
+pi_sd_monitor_grafana_cloud_user: ""
+pi_sd_monitor_grafana_cloud_api_key: ""

@@ -1,0 +1,76 @@
+---
+# Mirrors uninstall.sh. Left installed on purpose (general-purpose, other
+# things may depend on them): Docker, node_exporter, Grafana Alloy packages.
+
+- name: Remove collector cron jobs
+  ansible.builtin.file:
+    path: "{{ pi_sd_monitor_cron_file }}"
+    state: absent
+
+- name: Remove collected metrics
+  ansible.builtin.file:
+    path: "{{ pi_sd_monitor_textfile_dir }}/{{ item }}"
+    state: absent
+  loop:
+    - sd_health_quick.prom
+    - sd_health_deep.prom
+
+- name: Stop and disable dedicated node_exporter (if this host used one)
+  ansible.builtin.systemd:
+    name: pi-sd-monitor-node-exporter
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove dedicated node_exporter unit
+  ansible.builtin.file:
+    path: /etc/systemd/system/pi-sd-monitor-node-exporter.service
+    state: absent
+  notify: Reload systemd
+
+- name: Stop and disable Alloy
+  ansible.builtin.systemd:
+    name: alloy
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove Alloy config
+  ansible.builtin.file:
+    path: /etc/alloy/config.alloy
+    state: absent
+
+# Tear the stack down BEFORE deleting the deploy directory. Deleting the dir
+# first would strip the compose file, orphaning any still-running containers
+# with no project left to `down` them. If compose-down fails for any reason,
+# the rescue force-removes the containers by their fixed names so we never
+# leave orphans behind.
+- name: Check whether the local stack was deployed on this host
+  ansible.builtin.stat:
+    path: "{{ pi_sd_monitor_install_dir }}/docker-compose.yml"
+  register: pi_sd_monitor_compose_file
+
+- name: Tear down the local Docker stack (containers + stored dashboard data)
+  when: pi_sd_monitor_compose_file.stat.exists
+  block:
+    - name: Stop and remove the local stack via compose
+      community.docker.docker_compose_v2:
+        project_src: "{{ pi_sd_monitor_install_dir }}"
+        state: absent
+        remove_volumes: true
+  rescue:
+    - name: Force-remove any leftover stack containers by name
+      community.docker.docker_container:
+        name: "{{ item }}"
+        state: absent
+        force_kill: true
+      loop:
+        - sdmon-prometheus
+        - sdmon-grafana
+        - sdmon-alertmanager
+      failed_when: false
+
+- name: Remove deploy directory
+  ansible.builtin.file:
+    path: "{{ pi_sd_monitor_install_dir }}"
+    state: absent

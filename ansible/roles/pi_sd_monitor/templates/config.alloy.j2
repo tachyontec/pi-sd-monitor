@@ -1,0 +1,25 @@
+// {{ ansible_managed }}
+// Grafana Alloy configuration (cloud mode).
+//
+// Alloy scrapes the local node_exporter (which includes the SD health
+// textfile metrics) and pushes everything to Grafana Cloud via remote_write.
+
+prometheus.scrape "node" {
+  targets = [{
+    __address__ = "localhost:{{ pi_sd_monitor_node_exporter_port }}",
+    instance    = "{{ inventory_hostname }}",
+  }]
+  scrape_interval = "60s"
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = "{{ pi_sd_monitor_grafana_cloud_url }}"
+
+    basic_auth {
+      username = "{{ pi_sd_monitor_grafana_cloud_user }}"
+      password = "{{ pi_sd_monitor_grafana_cloud_api_key }}"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Check node_exporter is running
+      ansible.builtin.systemd_service:
+        name: prometheus-node-exporter
+      register: pi_sd_monitor_node_exporter_status
+
+    - name: Assert node_exporter is active
+      ansible.builtin.assert:
+        that: pi_sd_monitor_node_exporter_status.status.ActiveState == 'active'
+
+    - name: Check cron file exists
+      ansible.builtin.stat:
+        path: /etc/cron.d/sd-health-monitor
+      register: pi_sd_monitor_cron_file
+
+    - name: Assert cron file was installed
+      ansible.builtin.assert:
+        that: pi_sd_monitor_cron_file.stat.exists
+
+    - name: Check collector script is present and executable
+      ansible.builtin.stat:
+        path: /opt/pi-sd-monitor/scripts/sd-health-collector.sh
+      register: pi_sd_monitor_collector_script
+
+    - name: Assert collector script installed and executable
+      ansible.builtin.assert:
+        that:
+          - pi_sd_monitor_collector_script.stat.exists
+          - pi_sd_monitor_collector_script.stat.executable
+
+    - name: Check quick metrics were written
+      ansible.builtin.stat:
+        path: /var/lib/prometheus/node-exporter/sd_health_quick.prom
+      register: pi_sd_monitor_quick_metrics
+
+    - name: Assert quick metrics file exists
+      ansible.builtin.assert:
+        that: pi_sd_monitor_quick_metrics.stat.exists

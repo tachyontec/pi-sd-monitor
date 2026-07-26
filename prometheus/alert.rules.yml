@@ -1,0 +1,72 @@
+# SD card health alerting rules.
+#
+# Used automatically in local mode. In cloud mode there is no local Prometheus,
+# but you can paste these same rules into Grafana Cloud:
+# Alerting -> Alert rules -> New alert rule (or import with mimirtool).
+#
+# Feel free to tune the thresholds — they are deliberately conservative so a
+# healthy Pi stays quiet.
+
+groups:
+  - name: sd-health
+    rules:
+      - alert: SDCardFilesystemErrors
+        expr: sdhealth_filesystem_errors > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Filesystem errors detected on the SD card"
+          description: >-
+            The ext4 superblock reports {{ $value }} filesystem error(s).
+            The filesystem has hit corruption. Back up your data now, then run
+            fsck from another machine or on next boot.
+
+      - alert: SDCardRootfsReadOnly
+        expr: sdhealth_rootfs_read_only == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Root filesystem is mounted read-only"
+          description: >-
+            The kernel has remounted / as read-only, which it does after fatal
+            storage I/O errors. The SD card is likely failing. Back up
+            immediately — the Pi may not survive the next reboot.
+
+      - alert: SDCardMMCErrorsHigh
+        expr: sdhealth_dmesg_mmc_errors > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated mmc/SD controller errors in kernel log"
+          description: >-
+            {{ $value }} mmc controller error lines in dmesg. Occasional errors
+            can be a poor card seat or power issue; a growing count usually
+            means the card is degrading. Note this counter resets on reboot.
+
+      - alert: SDCardBadBlocksDetected
+        expr: sdhealth_bad_blocks_scan > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Bad blocks found by the deep badblocks scan"
+          description: >-
+            The last full read-only badblocks scan found {{ $value }}
+            unreadable block(s). Healthy cards report zero. Replace the card
+            soon and restore from backup.
+
+      - alert: SDHealthCollectorStale
+        expr: time() - sdhealth_collector_last_run_timestamp_seconds{mode="quick"} > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SD health collector has stopped running"
+          description: >-
+            No quick collector run for over 15 minutes. All SD health metrics
+            are frozen at their last values, so the dashboard may look healthy
+            while being blind. Check the cron entry in
+            /etc/cron.d/sd-health-monitor and node_exporter.

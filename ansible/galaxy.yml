@@ -1,0 +1,34 @@
+namespace: tachyontec
+name: pi_sd_monitor
+version: 1.0.0
+readme: README.md
+authors:
+  - tachyontec
+description: SD card health monitoring for Raspberry Pi fleets — local Docker stack or Grafana Cloud via Alloy.
+license:
+  - MIT
+tags:
+  - monitoring
+  - prometheus
+  - grafana
+  - raspberrypi
+  - sdcard
+repository: https://github.com/tachyontec/pi-sd-monitor
+issues: https://github.com/tachyontec/pi-sd-monitor/issues
+# Runtime dependencies — without these, `ansible-galaxy collection install
+# tachyontec.pi_sd_monitor` pulls the role but not the modules it calls
+# (docker_compose_v2, docker_container, listen_ports_facts). Kept in sync with
+# requirements.yml, which serves the same purpose for a git clone.
+dependencies:
+  community.docker: ">=3.10.0"
+  community.general: ">=8.0.0"
+build_ignore:
+  - inventory.yml
+  - inventory.yml.example
+  - vault
+  - '*.retry'
+  # Build artifacts and local state: `ansible-galaxy collection build` ignores
+  # .gitignore, so without these a previously built tarball gets packed inside
+  # the next one.
+  - '*.tar.gz'
+  - .ansible
