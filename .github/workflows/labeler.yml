@@ -1,0 +1,26 @@
+name: Labeler
+
+# `pull_request_target`, not `pull_request`: PRs opened from a fork get a
+# read-only GITHUB_TOKEN on `pull_request`, so labelling would silently fail for
+# exactly the outside contributions CONTRIBUTING.md invites. `pull_request_target`
+# runs in the base repo's context with write access.
+#
+# That trigger is only safe because this job never checks out or executes PR
+# code — it reads the changed-file list through the API. Do not add a checkout
+# step here.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v6
+        with:
+          # Never strip a label a human added by hand; only ever add.
+          sync-labels: false
