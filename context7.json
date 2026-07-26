@@ -1,0 +1,37 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "pi-sd-monitor",
+  "description": "Raspberry Pi SD card health monitoring that catches card failure before it takes the Pi down. Ships a node_exporter textfile collector for mmc controller errors, ext4 superblock error counts, read-only rootfs detection and non-destructive badblocks scans, plus a Grafana dashboard and Prometheus alert rules. Deploys to one Pi or a whole fleet with Ansible, in either local mode (Prometheus + Grafana + Alertmanager in Docker on the Pi) or cloud mode (Grafana Alloy pushing to Grafana Cloud).",
+  "excludeFolders": [
+    ".github"
+  ],
+  "excludeFiles": [
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "rules": [
+    "Deploy to one Pi or a whole fleet by listing hosts in ansible/inventory.yml and running ./deploy.sh from the repo root; nothing needs to be cloned on the Pi itself.",
+    "Use ./deploy.sh --limit <host> to deploy to a single host from the inventory instead of the whole fleet.",
+    "Choose local or cloud per host with pi_sd_monitor_mode in inventory.yml. local installs the Docker stack (Prometheus + Grafana + Alertmanager) on the Pi; cloud installs Grafana Alloy and pushes to Grafana Cloud. Omitting the setting defaults to local.",
+    "Use cloud mode on low-memory boards like the Pi Zero. Local mode wants roughly 1 GB of free RAM for Prometheus and Grafana.",
+    "Set GRAFANA_CLOUD_URL, GRAFANA_CLOUD_USER and GRAFANA_CLOUD_API_KEY once as env vars on the control machine and the whole fleet inherits them; per-host pi_sd_monitor_grafana_cloud_* values in inventory.yml override the shared default. The URL must end in /api/prom/push.",
+    "Switch an existing install between modes with ./deploy.sh switch.yml -e target_mode=cloud (or local) for a fleet, or ./switch.sh cloud|local on a single Pi. No reinstall is needed and credentials for both modes are remembered in .env.",
+    "Run ./setup.sh on the Pi for a single-host install without Ansible. It is idempotent, so re-run it to apply any .env change.",
+    "Change scan schedules with QUICK_CRON and DEEP_CRON in .env (cron strings) then re-run ./setup.sh, or with pi_sd_monitor_quick_cron and pi_sd_monitor_deep_cron in Ansible (mappings of minute/hour/day/month/weekday, not strings). Defaults are a quick check every 5 minutes and a deep scan weekly on Sunday at 03:00.",
+    "Keep the deep scan infrequent: it reads every block on the card and takes roughly 15 minutes per 32 GB on a Pi 4. Weekly is a good default, monthly is fine for an idle Pi.",
+    "Trigger a scan immediately instead of waiting for cron with sudo ./scripts/sd-health-collector.sh quick or sudo ./scripts/sd-health-collector.sh deep.",
+    "Check SD health from the terminal with ./status.sh, with no browser or dashboard required.",
+    "Override a port per host in inventory.yml when the Pi already runs a conflicting service: pi_sd_monitor_node_exporter_port (9100), pi_sd_monitor_prometheus_port (9090), pi_sd_monitor_alertmanager_port (9093), pi_sd_monitor_grafana_port (3000), pi_sd_monitor_alloy_http_port (12345). A preflight check fails the play on a port conflict unless pi_sd_monitor_check_ports is false.",
+    "Treat any non-zero sdhealth_bad_blocks_scan as end of life and replace the card; healthy cards report zero because SD cards remap failing blocks internally until they run out of spares. Treat non-zero sdhealth_filesystem_errors as corruption that has already happened: back up, then fsck.",
+    "Read sdhealth_dmesg_mmc_errors and sdhealth_bad_blocks_dmesg as trends, not absolute values, because they come from the kernel ring buffer and reset on reboot. Compare against sdhealth_boot_time_seconds to tell a reboot apart from a real improvement.",
+    "Configure email alerts by setting SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and ALERT_EMAIL_TO in .env, then applying with ./switch.sh local or ./setup.sh. Gmail requires an App Password, not the account password. Alertmanager only runs in local mode; in cloud mode recreate the rules from prometheus/alert.rules.yml in Grafana Cloud.",
+    "Tune alert thresholds in prometheus/alert.rules.yml, then restart Prometheus with sudo docker compose restart prometheus.",
+    "Scrape the Pi from an existing Prometheus on port 9100 instead of installing the bundled stack; the collector writes node_exporter textfile metrics to /var/lib/prometheus/node-exporter, and grafana/dashboards/sd-health.json can be imported into any Grafana.",
+    "Require ext4 on the root filesystem: sdhealth_filesystem_errors is read from the ext4 superblock via tune2fs. The mmc counters are specific to the SD card interface and are not meaningful on a USB or NVMe boot device.",
+    "Install just the role into an existing Ansible setup with ansible-galaxy collection install tachyontec.pi_sd_monitor, then add tachyontec.pi_sd_monitor.pi_sd_monitor to a play.",
+    "Uninstall with ./deploy.sh uninstall.yml -e confirm=true for a fleet, or ./uninstall.sh on a single Pi."
+  ]
+}

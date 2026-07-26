@@ -13,6 +13,13 @@ optional email alerts, so you can back up and swap the card in time.
 
 ![SD Card Health dashboard](https://raw.githubusercontent.com/tachyontec/pi-sd-monitor/main/grafana/dashboards/demo.png)
 
+> **Prefer to let an AI agent do it?** These docs are indexed on
+> [Context7](https://context7.com/tachyontec/pi-sd-monitor), so your assistant can read
+> them instead of guessing. Run `npx ctx7 setup --claude` once (omit the flag to pick a
+> different editor), then describe the fleet you want and end the prompt with
+> `use library /tachyontec/pi-sd-monitor`. It knows the inventory layout, every role
+> variable and its default, the port overrides, and the local/cloud split.
+
 ## Quick start — one Pi or a whole fleet
 
 ```bash
@@ -227,6 +234,9 @@ for the full pattern. `inventory.yml` itself is gitignored, since it names your 
   every metric means, the alert thresholds, email setup, troubleshooting, and the
   single-Pi `./setup.sh` path that needs no Ansible at all
 - **[Role reference](https://github.com/tachyontec/pi-sd-monitor/blob/main/ansible/roles/pi_sd_monitor/README.md)** — every variable
+- **[FAQ](https://github.com/tachyontec/pi-sd-monitor/blob/main/FAQ.md)** — install methods
+  compared, `.env` ↔ role-variable mapping, port overrides, metric interpretation, and
+  non-ext4 / non-Pi compatibility
 - **[Issues](https://github.com/tachyontec/pi-sd-monitor/issues)** ·
   **[Changelog](https://github.com/tachyontec/pi-sd-monitor/blob/main/ansible/CHANGELOG.md)** ·
   **[Contributing](https://github.com/tachyontec/pi-sd-monitor/blob/main/CONTRIBUTING.md)**
