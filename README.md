@@ -14,6 +14,14 @@ Grafana dashboard — with optional email alerts so you can back up and swap the
 
 ![Demo Dashboard](./grafana/dashboards/demo.png)
 
+> **Prefer to let an AI agent do it?** These docs are indexed on
+> [Context7](https://context7.com/tachyontec/pi-sd-monitor), so your assistant can read
+> them instead of guessing. Run `npx ctx7 setup --claude` once (omit the flag to pick a
+> different editor), then ask for what you want and end the prompt with
+> `use library /tachyontec/pi-sd-monitor` — that skips the lookup step and points it
+> straight at this project. It knows the inventory format, every `.env` and Ansible
+> variable, the port overrides, and what each metric means.
+
 ## Quick start
 
 The recommended way — works for **one Pi or a whole fleet**, run entirely from your
@@ -290,6 +298,9 @@ ansible/                          the recommended install path — one Pi or a f
   view of the world at `http://<pi-ip>:9093`.
 - **Deep scan never ran** — it waits for its cron slot (default Sunday 03:00). Run one now
   with `sudo ./scripts/sd-health-collector.sh deep` (expect ~15 minutes on a 32 GB card).
+
+More questions — install methods, per-host overrides, ports, metric interpretation,
+non-ext4 setups — are answered in [FAQ.md](FAQ.md).
 
 ## Contributing
 

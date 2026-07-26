@@ -1,10 +1,24 @@
 name: CI
 
+# A bare `push:` fires on every branch, so pushing to a PR branch would run the
+# whole matrix twice (once for the push, once for the PR). Scoping it to `main`
+# keeps exactly one post-merge run — which is also what the README's CI badge
+# reads, since badges report the default branch.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate context7.json
+        # Malformed JSON here breaks Context7's doc indexing silently — it keeps
+        # serving the last good parse and never reports the error.
+        run: python3 -m json.tool context7.json > /dev/null
+
   shellcheck:
     runs-on: ubuntu-latest
     steps:
